@@ -791,18 +791,41 @@ export default {
 
       // Stooq returns CSV, others return JSON
       const isCSV = providerKey === 'stooq';
-      
-      const res = await axios.get(url, {
-        timeout: 10000, // 10 秒超時
-        responseType: isCSV ? 'text' : 'json',
-      });
 
-      const parsed = this.parseResponse(providerKey, res.data);
-      if (!parsed || parsed.length === 0) {
-        throw new Error('No data returned');
+      try {
+        const res = await axios.get(url, {
+          timeout: 10000, // 10 秒超時
+          responseType: isCSV ? 'text' : 'json',
+        });
+
+        const parsed = this.parseResponse(providerKey, res.data);
+        if (!parsed || parsed.length === 0) {
+          throw new Error('No data returned');
+        }
+
+        return parsed;
+      } catch (err) {
+        // GitHub Pages 等靜態部署沒有後端代理，外部 API 會被 CORS 擋下；
+        // 改用隨網站一起部署的靜態資料（public/data/<symbol>.json）
+        const local = await this.fetchLocalData();
+        if (local && local.length > 0) return local;
+        throw err;
       }
+    },
 
-      return parsed;
+    async fetchLocalData() {
+      try {
+        const base = import.meta.env.BASE_URL || '/';
+        const res = await axios.get(`${base}data/${this.stockSymbol}.json`, { timeout: 10000 });
+        const rows = Array.isArray(res.data) ? res.data : null;
+        if (!rows || rows.length === 0) return null;
+        const start = new Date(this.startDate).getTime();
+        const end = new Date(this.endDate).getTime() + 24 * 60 * 60 * 1000;
+        const filtered = rows.filter(row => row[0] >= start && row[0] <= end);
+        return filtered.length > 0 ? filtered : rows;
+      } catch (e) {
+        return null;
+      }
     },
 
     // ====== Validate API config on startup ======
