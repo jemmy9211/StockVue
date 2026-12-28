@@ -39,6 +39,15 @@
       </div>
     </transition>
 
+    <!-- Finnhub Settings Modal -->
+    <FinnhubSettingsModal
+      :visible="showSettingsModal"
+      :api-key="finnhubApiKey"
+      @close="showSettingsModal = false"
+      @save="saveFinnhubKey"
+      @clear="clearFinnhubKey"
+    />
+
     <!-- Header -->
     <header class="header">
       <div class="header-top">
@@ -105,6 +114,21 @@
             <span class="api-status-text">{{ apiStatusText }}</span>
             <span v-if="failoverCount > 0" class="api-fallback-badge">fallback x{{ failoverCount }}</span>
           </div>
+          <button
+            type="button"
+            class="settings-btn"
+            :class="{ configured: hasFinnhubKey }"
+            @click="showSettingsModal = true"
+            title="設定 Finnhub API Key（即時報價）"
+            aria-label="設定 Finnhub API Key"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <circle cx="12" cy="12" r="3"/>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+            </svg>
+            <span class="settings-label">{{ hasFinnhubKey ? 'Finnhub' : '設定 Key' }}</span>
+            <span v-if="hasFinnhubKey" class="settings-dot"></span>
+          </button>
         </div>
       </div>
 
@@ -112,7 +136,7 @@
         <div class="stock-summary">
           <span class="stock-symbol-display">{{ stockSymbol }}</span>
           <span class="stock-name-display">{{ stockName }}</span>
-          <span class="stock-price">${{ currentPrice }}</span>
+          <span class="stock-price">${{ displayPrice }}</span>
           <span class="stock-change" :class="priceChangeClass">{{ priceChange }}</span>
           <div class="change-periods">
             <button 
@@ -145,7 +169,17 @@
     <!-- Main Content -->
     <div class="content-wrapper">
       <main class="main-content">
-        <div class="chart-container">
+        <LiveQuoteBar
+          :symbol="stockSymbol"
+          :quote="liveQuote"
+          :has-key="hasFinnhubKey"
+          :is-fetching="isFetchingQuote"
+          :error="liveQuoteError"
+          :last-updated="liveQuoteUpdatedAt"
+          @refresh="fetchLiveQuote"
+          @open-settings="showSettingsModal = true"
+        />
+        <div class="chart-container" ref="chartContainer">
           <LineChart
             :data="ohlcv"
             :width="chartWidth"
@@ -172,7 +206,7 @@
         <InvestmentAdvisor 
           :rsi="rsi"
           :ma50="ma50"
-          :current-price="currentPrice"
+          :current-price="displayPrice"
           :macd="macd"
           :signal-line="signalLine"
         />
@@ -214,15 +248,19 @@
 import axios from 'axios';
 import InvestmentAdvisor from '@/components/InvestmentAdvisor.vue';
 import LineChart from '@/components/LineChart.vue';
+import FinnhubSettingsModal from '@/components/FinnhubSettingsModal.vue';
+import LiveQuoteBar from '@/components/LiveQuoteBar.vue';
 import { COMMON_TICKERS } from '@/data/tickers.js';
 
 const ENV = import.meta.env || {};
 const IS_DEV = ENV.DEV === true;
 const ENV_USE_PROXY = ENV.VITE_USE_PROXY;
+const FINNHUB_KEY_STORAGE = 'stockvue_finnhub_api_key';
+const LIVE_QUOTE_INTERVAL_MS = 15000;
 
 export default {
   name: 'HomeView',
-  components: { InvestmentAdvisor, LineChart },
+  components: { InvestmentAdvisor, LineChart, FinnhubSettingsModal, LiveQuoteBar },
   data() {
     const today = new Date();
     const lastYear = new Date(today.getFullYear() - 1, today.getMonth(), today.getDate());
@@ -328,9 +366,28 @@ export default {
       cacheTTL: 5 * 60 * 1000, // 5 分鐘快取
       searchCache: {},
       searchCacheTTL: 5 * 60 * 1000, // 5 分鐘快取
+      // Finnhub live quote state (API key stored only in localStorage)
+      finnhubApiKey: '',
+      showSettingsModal: false,
+      liveQuote: null,
+      liveQuoteError: '',
+      liveQuoteUpdatedAt: null,
+      isFetchingQuote: false,
+      quoteIntervalId: null,
+      quoteRequestId: 0,
+      chartResizeObserver: null,
     };
   },
   computed: {
+    hasFinnhubKey() {
+      return Boolean(this.finnhubApiKey && this.finnhubApiKey.trim());
+    },
+    displayPrice() {
+      if (this.liveQuote && typeof this.liveQuote.c === 'number' && this.liveQuote.c > 0) {
+        return this.liveQuote.c.toFixed(2);
+      }
+      return this.currentPrice;
+    },
     apiUrl() {
       return this.buildApiUrl(this.currentApiProvider, this.stockSymbol, this.startDate, this.endDate);
     },
@@ -394,7 +451,136 @@ export default {
       return Math.round(sum / this.ohlcv.length);
     }
   },
+  watch: {
+    stockSymbol(newSymbol, oldSymbol) {
+      if (newSymbol && newSymbol !== oldSymbol) {
+        this.resetLiveQuote();
+        this.startQuotePolling();
+      }
+    },
+  },
   methods: {
+    // ====== Finnhub API Key (localStorage only) & Live Quote Polling ======
+    loadFinnhubKey() {
+      try {
+        const stored = window.localStorage.getItem(FINNHUB_KEY_STORAGE);
+        this.finnhubApiKey = stored ? stored.trim() : '';
+      } catch (e) {
+        this.finnhubApiKey = '';
+      }
+    },
+    saveFinnhubKey(key) {
+      const trimmed = (key || '').trim();
+      if (!trimmed) return;
+      try {
+        window.localStorage.setItem(FINNHUB_KEY_STORAGE, trimmed);
+      } catch (e) {
+        this.errorMessage = '無法寫入 localStorage，請確認瀏覽器允許儲存空間。';
+      }
+      this.finnhubApiKey = trimmed;
+      this.showSettingsModal = false;
+      this.resetLiveQuote();
+      this.startQuotePolling();
+      this.$nextTick(() => this.handleResize());
+    },
+    clearFinnhubKey() {
+      try {
+        window.localStorage.removeItem(FINNHUB_KEY_STORAGE);
+      } catch (e) {
+        // Ignore storage errors when clearing
+      }
+      this.finnhubApiKey = '';
+      this.stopQuotePolling();
+      this.resetLiveQuote();
+      this.showSettingsModal = false;
+      this.$nextTick(() => this.handleResize());
+    },
+    resetLiveQuote() {
+      this.quoteRequestId++;
+      this.liveQuote = null;
+      this.liveQuoteError = '';
+      this.liveQuoteUpdatedAt = null;
+      this.isFetchingQuote = false;
+    },
+    startQuotePolling() {
+      this.stopQuotePolling();
+      if (!this.hasFinnhubKey || !this.stockSymbol) return;
+      this.fetchLiveQuote();
+      this.quoteIntervalId = setInterval(() => {
+        this.fetchLiveQuote();
+      }, LIVE_QUOTE_INTERVAL_MS);
+    },
+    stopQuotePolling() {
+      if (this.quoteIntervalId) {
+        clearInterval(this.quoteIntervalId);
+        this.quoteIntervalId = null;
+      }
+    },
+    async fetchLiveQuote() {
+      if (!this.hasFinnhubKey || !this.stockSymbol) return;
+      const symbol = this.stockSymbol;
+      const key = this.finnhubApiKey.trim();
+      const requestId = ++this.quoteRequestId;
+      this.isFetchingQuote = true;
+
+      try {
+        const url = `https://finnhub.io/api/v1/quote?symbol=${encodeURIComponent(symbol)}&token=${encodeURIComponent(key)}`;
+        const res = await axios.get(url, { timeout: 8000 });
+        if (requestId !== this.quoteRequestId || symbol !== this.stockSymbol) return;
+
+        const data = res && res.data ? res.data : null;
+        if (data && data.error) {
+          this.liveQuote = null;
+          this.liveQuoteError = `Finnhub 錯誤：${data.error}`;
+          return;
+        }
+        if (!data || typeof data.c !== 'number' || !isFinite(data.c) || data.c <= 0) {
+          this.liveQuote = null;
+          this.liveQuoteError = `找不到 ${symbol} 的即時報價`;
+          return;
+        }
+
+        const pc = typeof data.pc === 'number' && isFinite(data.pc) ? data.pc : 0;
+        const d = typeof data.d === 'number' && isFinite(data.d)
+          ? data.d
+          : (pc > 0 ? data.c - pc : 0);
+        const dp = typeof data.dp === 'number' && isFinite(data.dp)
+          ? data.dp
+          : (pc > 0 ? ((data.c - pc) / pc) * 100 : 0);
+
+        this.liveQuote = {
+          c: data.c,
+          d,
+          dp,
+          h: typeof data.h === 'number' && isFinite(data.h) ? data.h : data.c,
+          l: typeof data.l === 'number' && isFinite(data.l) ? data.l : data.c,
+          o: typeof data.o === 'number' && isFinite(data.o) ? data.o : data.c,
+          pc,
+          t: data.t || 0,
+        };
+        this.liveQuoteUpdatedAt = new Date();
+        this.liveQuoteError = '';
+      } catch (err) {
+        if (requestId !== this.quoteRequestId || symbol !== this.stockSymbol) return;
+        const status = err && err.response ? err.response.status : null;
+        if (status === 401) {
+          this.liveQuote = null;
+          this.liveQuoteError = 'Finnhub API Key 無效 (401)';
+        } else if (status === 403) {
+          this.liveQuote = null;
+          this.liveQuoteError = 'Finnhub API 拒絕存取 (403)';
+        } else if (status === 429) {
+          this.liveQuoteError = 'Finnhub API 請求次數達上限 (429)';
+        } else {
+          this.liveQuoteError = '無法連線至 Finnhub 即時報價';
+        }
+      } finally {
+        if (requestId === this.quoteRequestId) {
+          this.isFetchingQuote = false;
+          this.$nextTick(() => this.handleResize());
+        }
+      }
+    },
     formatVolume(volume) {
       if (!volume) return '--';
       if (volume >= 1e9) return (volume / 1e9).toFixed(2) + 'B';
@@ -1006,11 +1192,21 @@ export default {
     },
     handleResize() {
       const w = window.innerWidth;
+      const container = this.$refs.chartContainer;
+      if (container && container.clientWidth > 0) {
+        this.chartWidth = Math.max(container.clientWidth, 120);
+        if (w <= 768) {
+          this.chartHeight = Math.min(container.clientWidth * 0.62, 320);
+        } else {
+          this.chartHeight = Math.max(container.clientHeight, 220);
+        }
+        return;
+      }
       const sidebarWidth = w > 1200 ? 360 : (w > 992 ? 320 : 0);
       this.chartWidth = w - sidebarWidth - 2;
       this.chartHeight = w <= 768
         ? Math.min(w * 0.6, 320)
-        : window.innerHeight - 200;
+        : Math.max(window.innerHeight - 250, 220);
     },
     handleSearchInput() {
       const raw = this.searchQuery.trim();
@@ -1111,11 +1307,29 @@ export default {
     }
   },
   created() {
+    this.loadFinnhubKey();
     this.validateApiConfig();
     this.fetchStockData();
+    this.startQuotePolling();
     window.addEventListener('resize', this.handleResize);
   },
+  mounted() {
+    this.$nextTick(() => {
+      this.handleResize();
+      if (typeof ResizeObserver !== 'undefined' && this.$refs.chartContainer) {
+        this.chartResizeObserver = new ResizeObserver(() => {
+          this.handleResize();
+        });
+        this.chartResizeObserver.observe(this.$refs.chartContainer);
+      }
+    });
+  },
   beforeDestroy() {
+    this.stopQuotePolling();
+    if (this.chartResizeObserver) {
+      this.chartResizeObserver.disconnect();
+      this.chartResizeObserver = null;
+    }
     window.removeEventListener('resize', this.handleResize);
   },
 };
@@ -1202,6 +1416,43 @@ export default {
   padding: 1px 5px;
   border-radius: 4px;
   font-weight: 600;
+}
+
+/* ========== SETTINGS BUTTON ========== */
+.settings-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 9px;
+  border-radius: 6px;
+  border: 1px solid rgba(255,255,255,0.1);
+  background: rgba(255,255,255,0.04);
+  color: #b0b6c8;
+  font-size: 0.7rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s;
+}
+.settings-btn:hover {
+  background: rgba(255,255,255,0.08);
+  color: #e8e8e8;
+}
+.settings-btn svg {
+  width: 13px;
+  height: 13px;
+  flex-shrink: 0;
+}
+.settings-btn.configured {
+  border-color: rgba(102,187,106,0.3);
+  background: rgba(102,187,106,0.08);
+  color: #81c784;
+}
+.settings-dot {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #66bb6a;
 }
 
 /* ========== PROVIDER PANEL ========== */
@@ -1582,12 +1833,15 @@ export default {
   overflow: hidden;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
   background: rgba(18, 18, 32, 0.6);
   position: relative;
 }
 
 .chart-container {
   flex: 1;
+  min-height: 0;
   overflow: hidden;
 }
 
@@ -1737,6 +1991,7 @@ export default {
     display: flex;
     width: 100%;
     justify-content: flex-end;
+    flex-wrap: wrap;
     gap: 6px;
   }
   .quick-stocks { display: none; }
@@ -1765,7 +2020,7 @@ export default {
   }
   .main-content { min-height: 0; }
 
-  .volume-bar { gap: 12px; padding: 6px 12px; font-size: 0.7rem; }
+  .volume-bar { flex-wrap: wrap; gap: 12px; padding: 6px 12px; font-size: 0.7rem; }
 
   .sidebar {
     max-height: none;
@@ -1778,6 +2033,7 @@ export default {
 
   .api-status { margin: 0; font-size: 0.65rem; }
   .api-status-text { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+  .settings-btn { font-size: 0.65rem; padding: 4px 8px; }
 
   .provider-panel {
     top: auto;
