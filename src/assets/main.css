@@ -86,7 +86,34 @@ input:focus, textarea:focus, select:focus {
 
 /* Responsive Typography */
 @media (max-width: 768px) {
-  html { font-size: 14px; }
+  html {
+    font-size: 16px;
+    overflow-x: hidden;
+  }
+
+  body {
+    font-size: 16px;
+    line-height: 1.5;
+    overflow-x: hidden;
+    overflow-y: auto;
+    height: auto;
+    min-height: 100vh;
+  }
+
+  #app {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
 }
 
 @media (min-width: 1920px) {

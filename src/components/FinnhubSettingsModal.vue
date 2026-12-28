@@ -415,22 +415,103 @@ export default {
   background: rgba(239, 83, 80, 0.2);
 }
 
-@media (max-width: 480px) {
+@media (max-width: 768px) {
   .modal-backdrop {
     align-items: flex-end;
     padding: 0;
   }
   .modal-card {
     max-width: 100%;
-    border-radius: 14px 14px 0 0;
+    border-radius: 16px 16px 0 0;
     border-bottom: none;
+    max-height: 92vh;
+    overflow-y: auto;
+  }
+  .modal-header {
+    padding: 14px 16px;
+  }
+  .modal-icon {
+    width: 20px;
+    height: 20px;
+  }
+  .modal-title {
+    font-size: 18px;
+  }
+  .modal-close {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-body {
+    padding: 16px;
+  }
+  .modal-desc {
+    font-size: 16px;
+    line-height: 1.55;
+    margin-bottom: 16px;
+    color: #b4bacb;
+  }
+  .input-label {
+    font-size: 15px;
+    margin-bottom: 8px;
+    color: #c0c6d6;
+  }
+  .key-input {
+    min-height: 48px;
+    padding: 12px 52px 12px 14px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
+  .toggle-vis-btn {
+    right: 2px;
+    width: 44px;
+    height: 44px;
+  }
+  .toggle-vis-btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .storage-notice {
+    font-size: 15px;
+    line-height: 1.5;
+    padding: 12px;
+    gap: 10px;
+  }
+  .storage-notice svg {
+    width: 18px;
+    height: 18px;
+  }
+  .storage-notice code {
+    font-size: 14px;
+  }
+  .modal-status {
+    font-size: 15px;
+    padding: 10px 12px;
   }
   .modal-footer {
+    padding: 14px 16px;
     flex-wrap: wrap;
+    gap: 10px;
   }
   .footer-right {
     width: 100%;
-    justify-content: flex-end;
+    display: flex;
+    gap: 10px;
+  }
+  .btn {
+    min-height: 46px;
+    padding: 12px 16px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
+  .footer-right .btn {
+    flex: 1;
+  }
+  .btn-danger {
+    width: 100%;
   }
 }
 </style>

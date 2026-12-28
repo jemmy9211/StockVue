@@ -37,7 +37,23 @@ export default {
 }
 
 @media (max-width: 768px) {
-  #app { overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  #app {
+    width: 100%;
+    max-width: 100%;
+    height: auto;
+    min-height: 100vh;
+    font-size: 16px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .app-content {
+    height: auto;
+    min-height: 100vh;
+    width: 100%;
+    overflow-x: hidden;
+  }
 }
 
 .app-content {

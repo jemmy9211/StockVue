@@ -410,55 +410,150 @@ export default {
 
 @media (max-width: 768px) {
   .live-quote-bar {
-    padding: 8px 12px;
-    gap: 8px 10px;
+    padding: 14px;
+    gap: 12px;
+    font-size: 16px;
   }
 
   .quote-primary {
     width: 100%;
-    gap: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .live-badge {
+    font-size: 14px;
+    padding: 4px 10px;
+    border-radius: 6px;
+    gap: 6px;
+  }
+
+  .live-badge .live-dot {
+    width: 8px;
+    height: 8px;
   }
 
   .quote-price {
-    font-size: 1.08rem;
+    font-size: 32px;
+    line-height: 1.1;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+  }
+
+  .quote-change {
+    font-size: 17px;
+    font-weight: 600;
+    line-height: 1.3;
   }
 
   .quote-metrics {
     width: 100%;
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 6px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
   }
 
   .metric-item {
     flex-direction: column;
-    gap: 1px;
-    padding: 4px 6px;
-    border-radius: 4px;
-    background: rgba(255, 255, 255, 0.03);
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    background: rgba(255, 255, 255, 0.04);
+    min-width: 0;
   }
 
   .metric-label {
-    font-size: 0.6rem;
+    font-size: 15px;
+    color: #8c92a4;
+    text-transform: none;
+    letter-spacing: 0;
   }
 
   .metric-val {
-    font-size: 0.72rem;
+    font-size: 17px;
+    color: #e8ebf4;
   }
 
   .quote-meta {
     width: 100%;
-    justify-content: flex-end;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
     margin-left: 0;
+    gap: 8px;
+  }
+
+  .quote-inline-error {
+    font-size: 14px;
+    padding: 4px 8px;
+  }
+
+  .quote-updated {
+    font-size: 15px;
+    color: #9aa0b2;
+  }
+
+  .quote-icon-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 8px;
+    flex-shrink: 0;
+  }
+
+  .quote-icon-btn svg {
+    width: 18px;
+    height: 18px;
+  }
+
+  .quote-hint {
+    width: 100%;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .hint-dot {
+    margin-top: 8px;
+    width: 8px;
+    height: 8px;
+  }
+
+  .hint-text {
+    font-size: 15px;
+    line-height: 1.5;
+    color: #b8becf;
   }
 
   .hint-actions {
     width: 100%;
-    justify-content: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: stretch;
+  }
+
+  .hint-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 16px;
+    border-radius: 8px;
+  }
+
+  .mini-spinner {
+    width: 16px;
+    height: 16px;
+    margin-top: 4px;
   }
 }
 
 @media (max-width: 480px) {
+  .quote-change {
+    flex-basis: 100%;
+  }
+
   .quote-metrics {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

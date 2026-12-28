@@ -179,4 +179,67 @@ export default {
   color: #555;
   font-size: 0.6rem;
 }
+
+@media (max-width: 768px) {
+  .advisor {
+    padding: 16px;
+    border-radius: 10px;
+  }
+
+  .signal-row {
+    margin-bottom: 14px;
+    padding-bottom: 12px;
+    gap: 10px;
+  }
+
+  .signal-label {
+    font-size: 16px;
+    color: #b8becf;
+  }
+
+  .signal-badge {
+    font-size: 15px;
+    padding: 6px 12px;
+    border-radius: 6px;
+  }
+
+  .indicators {
+    gap: 8px;
+  }
+
+  .ind-row {
+    min-height: 48px;
+    padding: 10px 14px;
+    border-radius: 8px;
+    gap: 10px;
+  }
+
+  .ind-name {
+    font-size: 15px;
+    color: #9aa0b2;
+    width: 58px;
+  }
+
+  .ind-val {
+    font-size: 16px;
+    margin-right: 4px;
+  }
+
+  .ind-tag {
+    font-size: 14px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .no-data {
+    font-size: 16px;
+    padding: 20px 0;
+  }
+
+  .disclaimer {
+    font-size: 14px;
+    color: #82889b;
+    margin-top: 14px;
+  }
+}
 </style>

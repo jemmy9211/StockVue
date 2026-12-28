@@ -1196,7 +1196,7 @@ export default {
       if (container && container.clientWidth > 0) {
         this.chartWidth = Math.max(container.clientWidth, 120);
         if (w <= 768) {
-          this.chartHeight = Math.min(container.clientWidth * 0.62, 320);
+          this.chartHeight = Math.min(Math.max(container.clientWidth * 0.65, 220), 320);
         } else {
           this.chartHeight = Math.max(container.clientHeight, 220);
         }
@@ -1975,65 +1975,384 @@ export default {
 }
 
 @media (max-width: 768px) {
-  .stock-view { overflow-y: auto; overflow-x: hidden; }
+  .stock-view {
+    height: auto;
+    min-height: 100vh;
+    width: 100%;
+    max-width: 100%;
+    font-size: 16px;
+    overflow-y: visible;
+    overflow-x: hidden;
+  }
 
-  .header { padding: 0 12px; }
+  .header {
+    padding: 0 14px;
+  }
+
   .header-top {
     flex-wrap: wrap;
     height: auto;
-    padding: 8px 0;
-    gap: 6px;
+    padding: 12px 0 10px;
+    gap: 10px;
   }
-  .app-title { font-size: 0.9rem; }
-  .search-area { max-width: 100%; order: 2; flex-basis: 100%; }
-  .search-input { font-size: 0.85rem; padding: 9px 36px 9px 32px; }
+
+  .app-title {
+    font-size: 22px;
+    line-height: 1.2;
+  }
+
+  .search-area {
+    max-width: 100%;
+    order: 2;
+    flex-basis: 100%;
+  }
+
+  .search-icon {
+    left: 14px;
+    width: 18px;
+    height: 18px;
+  }
+
+  .search-input {
+    font-size: 16px;
+    min-height: 48px;
+    padding: 12px 56px 12px 42px;
+    border-radius: 10px;
+  }
+
+  .search-submit {
+    right: 4px;
+    width: 44px;
+    height: 44px;
+    font-size: 18px;
+    border-radius: 8px;
+  }
+
+  .btn-loading {
+    width: 16px;
+    height: 16px;
+  }
+
+  .suggestions-dropdown {
+    max-height: 280px;
+    border-radius: 10px;
+  }
+
+  .suggestion-item {
+    min-height: 48px;
+    padding: 12px 14px;
+    gap: 12px;
+  }
+
+  .suggestion-symbol {
+    font-size: 16px;
+    min-width: 64px;
+  }
+
+  .suggestion-name {
+    font-size: 15px;
+    color: #9aa0b2;
+  }
+
+  .suggestion-item.no-results {
+    font-size: 15px;
+    color: #8c92a4;
+  }
+
   .header-meta {
     display: flex;
+    order: 3;
     width: 100%;
-    justify-content: flex-end;
+    margin-left: 0;
+    justify-content: space-between;
+    align-items: center;
     flex-wrap: wrap;
-    gap: 6px;
+    gap: 8px;
   }
-  .quick-stocks { display: none; }
+
+  .quick-stocks {
+    display: flex;
+    width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    gap: 8px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+  }
+
+  .quick-stocks::-webkit-scrollbar {
+    display: none;
+  }
+
+  .quick-btn {
+    flex-shrink: 0;
+    min-height: 44px;
+    padding: 10px 14px;
+    font-size: 15px;
+    color: #b4bacb;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 8px;
+  }
+
+  .quick-btn.active {
+    color: #ffffff;
+    background: rgba(102,187,106,0.16);
+    border-color: rgba(102,187,106,0.4);
+  }
+
+  .api-status {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 44px;
+    margin: 0;
+    padding: 10px 12px;
+    font-size: 15px;
+    justify-content: center;
+    border-radius: 8px;
+  }
+
+  .api-status-dot {
+    width: 8px;
+    height: 8px;
+    flex-shrink: 0;
+  }
+
+  .api-status-text {
+    max-width: none;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .api-fallback-badge {
+    font-size: 13px;
+    padding: 2px 6px;
+  }
+
+  .settings-btn {
+    flex: 0 0 auto;
+    min-height: 44px;
+    font-size: 15px;
+    padding: 10px 14px;
+    gap: 8px;
+    border-radius: 8px;
+  }
+
+  .settings-btn svg {
+    width: 18px;
+    height: 18px;
+  }
 
   .header-info {
     flex-direction: column;
-    align-items: flex-start;
-    gap: 6px;
-    padding: 6px 0;
+    align-items: stretch;
+    gap: 12px;
+    padding: 12px 0 14px;
   }
-  .stock-summary { flex-wrap: wrap; gap: 8px; }
-  .stock-symbol-display { font-size: 1rem; }
-  .stock-price { font-size: 1rem; }
-  .stock-change { font-size: 0.8rem; }
 
-  .date-controls { flex-wrap: wrap; gap: 6px; width: 100%; }
-  .date-presets { flex-wrap: wrap; gap: 3px; }
-  .date-inputs { width: 100%; }
-  .date-input { flex: 1; min-width: 0; }
+  .stock-summary {
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 6px 12px;
+    width: 100%;
+  }
+
+  .stock-symbol-display {
+    font-size: 24px;
+  }
+
+  .stock-name-display {
+    font-size: 15px;
+    color: #8c92a4;
+    width: 100%;
+    order: 3;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stock-price {
+    font-size: 24px;
+  }
+
+  .stock-change {
+    font-size: 16px;
+  }
+
+  .change-periods {
+    order: 4;
+    width: 100%;
+    margin-left: 0;
+    margin-top: 4px;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+  }
+
+  .period-btn {
+    min-height: 44px;
+    padding: 10px 6px;
+    font-size: 15px;
+    color: #9aa0b2;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+
+  .period-btn.active {
+    color: #f0f2f8;
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.2);
+  }
+
+  .date-controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .date-presets {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
+    width: 100%;
+  }
+
+  .preset-btn {
+    min-height: 44px;
+    padding: 10px 4px;
+    font-size: 15px;
+    color: #9aa0b2;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 8px;
+  }
+
+  .preset-btn.active {
+    color: #f0f2f8;
+    background: rgba(255,255,255,0.12);
+    border-color: rgba(255,255,255,0.2);
+  }
+
+  .date-inputs {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .date-sep {
+    display: none;
+  }
+
+  .date-input {
+    flex: 1 1 165px;
+    min-width: 0;
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    font-size: 16px;
+    color: #e0e0e0;
+    border-radius: 8px;
+  }
 
   .content-wrapper {
-    grid-template-columns: 1fr;
-    grid-template-rows: auto auto;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
     flex-grow: 1;
+    width: 100%;
+    max-width: 100%;
+    overflow: visible;
   }
-  .main-content { min-height: 0; }
 
-  .volume-bar { flex-wrap: wrap; gap: 12px; padding: 6px 12px; font-size: 0.7rem; }
+  .main-content {
+    min-height: 0;
+    width: 100%;
+    overflow: visible;
+  }
+
+  .chart-container {
+    flex: none;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  .volume-bar {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    padding: 12px 14px;
+    font-size: 15px;
+  }
+
+  .vol-item {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .vol-label {
+    font-size: 15px;
+    color: #82889b;
+  }
+
+  .vol-value {
+    font-size: 16px;
+    color: #e0e4f0;
+    word-break: break-word;
+  }
 
   .sidebar {
     max-height: none;
     flex-direction: column;
-    overflow-x: visible;
-    padding: 8px 12px;
-    gap: 8px;
+    overflow: visible;
+    padding: 14px;
+    gap: 14px;
   }
-  .sidebar > * { min-width: 0; }
 
-  .api-status { margin: 0; font-size: 0.65rem; }
-  .api-status-text { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
-  .settings-btn { font-size: 0.65rem; padding: 4px 8px; }
+  .sidebar > * {
+    min-width: 0;
+  }
+
+  .stats-card {
+    padding: 16px;
+    border-radius: 10px;
+  }
+
+  .stats-title {
+    font-size: 16px;
+    color: #b8becf;
+    margin-bottom: 14px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .stat-item {
+    padding: 12px;
+    border-radius: 8px;
+    min-width: 0;
+  }
+
+  .stat-label {
+    font-size: 15px;
+    color: #8c92a4;
+    text-transform: none;
+    letter-spacing: 0;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-size: 18px;
+    color: #e8ebf4;
+    word-break: break-word;
+  }
 
   .provider-panel {
     top: auto;
@@ -2041,29 +2360,100 @@ export default {
     left: 0;
     right: 0;
     width: 100%;
-    border-radius: 12px 12px 0 0;
-    max-height: 70vh;
+    border-radius: 14px 14px 0 0;
+    max-height: 75vh;
     overflow-y: auto;
   }
 
-  .error-toast {
-    left: 12px;
-    right: 12px;
-    transform: none;
-    max-width: 100%;
-    font-size: 0.75rem;
+  .provider-panel-header {
+    padding: 14px 16px;
   }
 
-  .suggestions-dropdown { max-height: 240px; }
+  .provider-panel-header h4 {
+    font-size: 18px;
+    color: #e8e8e8;
+  }
+
+  .panel-close {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .provider-item {
+    min-height: 52px;
+    padding: 12px 14px;
+  }
+
+  .provider-name {
+    font-size: 16px;
+  }
+
+  .provider-rate {
+    font-size: 15px;
+    color: #8c92a4;
+  }
+
+  .provider-badge {
+    font-size: 14px;
+    padding: 4px 10px;
+    border-radius: 6px;
+  }
+
+  .reset-btn {
+    min-height: 44px;
+    padding: 12px;
+    font-size: 16px;
+    color: #c8cddc;
+  }
+
+  .error-toast {
+    left: 14px;
+    right: 14px;
+    bottom: 14px;
+    transform: none;
+    max-width: none;
+    padding: 12px 14px;
+    font-size: 15px;
+    border-radius: 10px;
+  }
+
+  .error-close {
+    min-width: 44px;
+    min-height: 44px;
+    font-size: 22px;
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
 }
 
 @media (max-width: 480px) {
-  .header { padding: 0 8px; }
-  .stock-summary { gap: 6px; }
-  .stock-name-display { display: none; }
-  .change-periods { display: none; }
-  .preset-btn { padding: 4px 10px; font-size: 0.7rem; }
-  .date-inputs { font-size: 0.65rem; }
-  .date-input { padding: 4px 4px; font-size: 0.65rem; }
+  .header {
+    padding: 0 12px;
+  }
+
+  .change-periods {
+    display: none;
+  }
+
+  .date-inputs {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .date-input {
+    flex: none;
+    width: 100%;
+  }
+
+  .stock-summary {
+    gap: 6px 10px;
+  }
 }
 </style>

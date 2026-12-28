@@ -38,7 +38,14 @@ export default {
     };
   },
   computed: {
+    isMobileChart() {
+      // Tie to width so canvas redraws cleanly on resize
+      return this.width > 0 && typeof window !== 'undefined' && window.innerWidth <= 768;
+    },
     padding() {
+      if (this.isMobileChart) {
+        return { top: 20, right: 68, bottom: 34, left: 10 };
+      }
       return { top: 20, right: 60, bottom: 30, left: 16 };
     },
     plotWidth() {
@@ -111,8 +118,8 @@ export default {
       ctx.clearRect(0, 0, width, height);
 
       if (data.length === 0) {
-        ctx.fillStyle = '#555';
-        ctx.font = '13px Inter, sans-serif';
+        ctx.fillStyle = this.isMobileChart ? '#888' : '#555';
+        ctx.font = this.isMobileChart ? '15px Inter, sans-serif' : '13px Inter, sans-serif';
         ctx.textAlign = 'center';
         ctx.fillText('沒有數據', width / 2, height / 2);
         return;
@@ -132,8 +139,8 @@ export default {
       const gridLines = 5;
       ctx.strokeStyle = 'rgba(255,255,255,0.04)';
       ctx.lineWidth = 1;
-      ctx.fillStyle = '#555';
-      ctx.font = '10px Inter, sans-serif';
+      ctx.fillStyle = this.isMobileChart ? '#9aa0b2' : '#555';
+      ctx.font = this.isMobileChart ? '12px Inter, sans-serif' : '10px Inter, sans-serif';
       ctx.textAlign = 'right';
       for (let i = 0; i <= gridLines; i++) {
         const price = minP + (range * i) / gridLines;
@@ -142,18 +149,18 @@ export default {
         ctx.moveTo(left, y);
         ctx.lineTo(width - right, y);
         ctx.stroke();
-        ctx.fillText(price.toFixed(2), width - 6, y + 3);
+        ctx.fillText(price.toFixed(2), width - 6, y + 4);
       }
 
       // --- Date labels ---
       ctx.textAlign = 'center';
-      ctx.fillStyle = '#444';
-      const labelCount = Math.min(6, data.length);
+      ctx.fillStyle = this.isMobileChart ? '#8c92a4' : '#444';
+      const labelCount = Math.min(this.isMobileChart ? 4 : 6, data.length);
       for (let i = 0; i < labelCount; i++) {
         const idx = Math.round((i / (labelCount - 1)) * (data.length - 1));
         const d = new Date(data[idx][0]);
         const label = `${d.getMonth() + 1}/${d.getDate()}`;
-        ctx.fillText(label, toX(idx), height - 8);
+        ctx.fillText(label, toX(idx), height - 10);
       }
 
       // --- Determine line color based on trend ---
@@ -187,7 +194,7 @@ export default {
         ctx.lineTo(toX(i), toY(prices[i]));
       }
       ctx.strokeStyle = lineColor;
-      ctx.lineWidth = 1.5;
+      ctx.lineWidth = this.isMobileChart ? 2 : 1.5;
       ctx.lineJoin = 'round';
       ctx.stroke();
 
@@ -265,10 +272,11 @@ export default {
       else if (vol >= 1e3) volStr = (vol / 1e3).toFixed(2) + 'K';
 
       // Position tooltip
-      const tipW = 150;
+      const tipW = this.isMobileChart ? 170 : 150;
       let tx = mx + 16;
       let ty = my - 60;
       if (tx + tipW > this.width) tx = mx - tipW - 16;
+      tx = Math.max(8, Math.min(tx, Math.max(8, this.width - tipW - 8)));
       if (ty < 0) ty = 10;
 
       this.tooltip = {
@@ -344,4 +352,21 @@ canvas {
 
 .tooltip-val.up { color: #66bb6a; }
 .tooltip-val.down { color: #ef5350; }
+
+@media (max-width: 768px) {
+  .line-chart-wrapper {
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .chart-tooltip {
+    font-size: 15px;
+    min-width: 165px;
+    padding: 10px 12px;
+  }
+
+  .tooltip-date {
+    font-size: 15px;
+  }
+}
 </style>
