@@ -3,9 +3,9 @@
     <!-- State 1: Live quote available -->
     <template v-if="quote">
       <div class="quote-primary">
-        <span class="live-badge" :class="{ stale: Boolean(error) }" :title="error || 'Finnhub 即時報價，每 15 秒更新'">
+        <span class="live-badge" :class="{ stale: Boolean(error) }" :title="error || badgeTitle">
           <span class="live-dot"></span>
-          {{ error ? '延遲' : 'LIVE' }}
+          {{ badgeText }}
         </span>
         <span class="quote-price">${{ formatPrice(quote.c) }}</span>
         <span class="quote-change" :class="changeClass">
@@ -36,6 +36,7 @@
         <span v-if="error" class="quote-inline-error" :title="error">
           更新失敗
         </span>
+        <span v-if="streamStatus === 'waiting'" class="quote-updated">串流已連線，等待新成交（休市時維持最後報價）・</span>
         <span class="quote-updated">
           更新：{{ formattedTime }}
         </span>
@@ -61,7 +62,7 @@
       <div class="quote-hint">
         <span class="hint-dot"></span>
         <span class="hint-text">
-          目前使用靜態歷史資料。輸入免費的 <strong>Finnhub API Key</strong> 即可啟用即時報價（每 15 秒更新）。
+          目前使用靜態歷史資料。輸入免費的 <strong>Finnhub API Key</strong> 即可啟用即時報價（WebSocket 串流更新）。
         </span>
       </div>
       <div class="hint-actions">
@@ -105,8 +106,21 @@ export default {
     isFetching: { type: Boolean, default: false },
     error: { type: String, default: '' },
     lastUpdated: { type: Date, default: null },
+    streamStatus: { type: String, default: 'idle' },
   },
   computed: {
+    badgeText() {
+      if (this.error) return '延遲';
+      if (this.streamStatus === 'streaming') return 'LIVE 串流中';
+      if (this.streamStatus === 'waiting') return '已連線・等待成交';
+      if (this.streamStatus === 'connecting') return '連線中';
+      if (this.streamStatus === 'error') return '串流錯誤';
+      return 'LIVE';
+    },
+    badgeTitle() {
+      if (this.streamStatus === 'waiting') return 'Finnhub 串流已連線，休市或暫無成交時不會有新價格';
+      return 'Finnhub 即時報價，WebSocket 串流更新';
+    },
     barStateClass() {
       if (this.quote) return this.error ? 'state-stale' : 'state-live';
       if (!this.hasKey) return 'state-hint';

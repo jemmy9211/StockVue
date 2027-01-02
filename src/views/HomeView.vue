@@ -176,7 +176,8 @@
           :is-fetching="isFetchingQuote"
           :error="liveQuoteError"
           :last-updated="liveQuoteUpdatedAt"
-          @refresh="fetchLiveQuote"
+          :stream-status="streamStatus"
+          @refresh="restartQuoteStream"
           @open-settings="showSettingsModal = true"
         />
         <div class="chart-container" ref="chartContainer">
@@ -256,7 +257,7 @@ const ENV = import.meta.env || {};
 const IS_DEV = ENV.DEV === true;
 const ENV_USE_PROXY = ENV.VITE_USE_PROXY;
 const FINNHUB_KEY_STORAGE = 'stockvue_finnhub_api_key';
-const LIVE_QUOTE_INTERVAL_MS = 15000;
+const MAX_STREAM_SYMBOLS = 50;
 
 export default {
   name: 'HomeView',
@@ -372,6 +373,10 @@ export default {
       liveQuote: null,
       liveQuoteError: '',
       liveQuoteUpdatedAt: null,
+      streamStatus: 'idle',
+      quoteSocket: null,
+      streamReconnectId: null,
+      streamReconnectDelay: 2000,
       isFetchingQuote: false,
       quoteIntervalId: null,
       quoteRequestId: 0,
@@ -455,12 +460,12 @@ export default {
     stockSymbol(newSymbol, oldSymbol) {
       if (newSymbol && newSymbol !== oldSymbol) {
         this.resetLiveQuote();
-        this.startQuotePolling();
+        this.startQuoteStream();
       }
     },
   },
   methods: {
-    // ====== Finnhub API Key (localStorage only) & Live Quote Polling ======
+    // ====== Finnhub API Key (localStorage only) & WebSocket Live Quote Stream ======
     loadFinnhubKey() {
       try {
         const stored = window.localStorage.getItem(FINNHUB_KEY_STORAGE);
@@ -480,7 +485,7 @@ export default {
       this.finnhubApiKey = trimmed;
       this.showSettingsModal = false;
       this.resetLiveQuote();
-      this.startQuotePolling();
+      this.startQuoteStream();
       this.$nextTick(() => this.handleResize());
     },
     clearFinnhubKey() {
@@ -490,7 +495,7 @@ export default {
         // Ignore storage errors when clearing
       }
       this.finnhubApiKey = '';
-      this.stopQuotePolling();
+      this.stopQuoteStream();
       this.resetLiveQuote();
       this.showSettingsModal = false;
       this.$nextTick(() => this.handleResize());
@@ -502,19 +507,97 @@ export default {
       this.liveQuoteUpdatedAt = null;
       this.isFetchingQuote = false;
     },
-    startQuotePolling() {
-      this.stopQuotePolling();
-      if (!this.hasFinnhubKey || !this.stockSymbol) return;
-      this.fetchLiveQuote();
-      this.quoteIntervalId = setInterval(() => {
-        this.fetchLiveQuote();
-      }, LIVE_QUOTE_INTERVAL_MS);
+    restartQuoteStream() {
+      this.resetLiveQuote();
+      this.startQuoteStream();
     },
-    stopQuotePolling() {
-      if (this.quoteIntervalId) {
-        clearInterval(this.quoteIntervalId);
-        this.quoteIntervalId = null;
+    startQuoteStream() {
+      this.stopQuoteStream();
+      if (!this.hasFinnhubKey || !this.stockSymbol) { this.streamStatus = 'idle'; return; }
+      this.fetchLiveQuote();
+      this.connectQuoteSocket();
+    },
+    connectQuoteSocket() {
+      if (!this.hasFinnhubKey || !this.stockSymbol) return;
+      const symbol = this.stockSymbol;
+      const key = this.finnhubApiKey.trim();
+      this.streamStatus = 'connecting';
+      let socket;
+      try {
+        socket = new WebSocket(`wss://ws.finnhub.io?token=${encodeURIComponent(key)}`);
+      } catch (e) {
+        this.streamStatus = 'error';
+        this.liveQuoteError = '無法建立 Finnhub 串流連線';
+        return;
       }
+      this.quoteSocket = socket;
+      socket.onopen = () => {
+        if (this.quoteSocket !== socket) return;
+        [symbol].slice(0, MAX_STREAM_SYMBOLS).forEach(sym =>
+          socket.send(JSON.stringify({ type: 'subscribe', symbol: sym })));
+        this.streamStatus = 'waiting';
+        this.streamReconnectDelay = 2000;
+      };
+      socket.onmessage = (event) => {
+        if (this.quoteSocket !== socket) return;
+        let msg;
+        try { msg = JSON.parse(event.data); } catch (e) { return; }
+        if (msg.type === 'ping') return;
+        if (msg.type === 'error') {
+          this.streamStatus = 'error';
+          this.liveQuoteError = msg.msg ? `Finnhub 串流錯誤：${msg.msg}` : 'Finnhub 串流錯誤';
+          return;
+        }
+        if (msg.type !== 'trade' || !Array.isArray(msg.data)) return;
+        const trades = msg.data.filter(t => t && t.s === symbol && typeof t.p === 'number' && isFinite(t.p) && t.p > 0);
+        if (!trades.length) return;
+        const last = trades[trades.length - 1];
+        const prev = this.liveQuote || {};
+        const pc = typeof prev.pc === 'number' && prev.pc > 0 ? prev.pc : 0;
+        const prices = trades.map(t => t.p);
+        this.liveQuote = {
+          c: last.p,
+          d: pc > 0 ? last.p - pc : (prev.d || 0),
+          dp: pc > 0 ? ((last.p - pc) / pc) * 100 : (prev.dp || 0),
+          h: Math.max(typeof prev.h === 'number' && prev.h > 0 ? prev.h : last.p, ...prices),
+          l: Math.min(typeof prev.l === 'number' && prev.l > 0 ? prev.l : last.p, ...prices),
+          o: typeof prev.o === 'number' && prev.o > 0 ? prev.o : last.p,
+          pc,
+          t: last.t ? Math.floor(last.t / 1000) : Math.floor(Date.now() / 1000),
+        };
+        this.liveQuoteUpdatedAt = new Date();
+        this.liveQuoteError = '';
+        this.streamStatus = 'streaming';
+      };
+      socket.onerror = () => {
+        if (this.quoteSocket === socket) this.streamStatus = 'error';
+      };
+      socket.onclose = () => {
+        if (this.quoteSocket !== socket) return;
+        this.quoteSocket = null;
+        if (!this.hasFinnhubKey || symbol !== this.stockSymbol) { this.streamStatus = 'closed'; return; }
+        this.streamStatus = 'connecting';
+        const delay = this.streamReconnectDelay;
+        this.streamReconnectDelay = Math.min(this.streamReconnectDelay * 2, 30000);
+        this.streamReconnectId = setTimeout(() => this.connectQuoteSocket(), delay);
+      };
+    },
+    stopQuoteStream() {
+      if (this.streamReconnectId) {
+        clearTimeout(this.streamReconnectId);
+        this.streamReconnectId = null;
+      }
+      if (this.quoteSocket) {
+        const socket = this.quoteSocket;
+        this.quoteSocket = null;
+        try {
+          if (socket.readyState === WebSocket.OPEN && this.stockSymbol) {
+            socket.send(JSON.stringify({ type: 'unsubscribe', symbol: this.stockSymbol }));
+          }
+          socket.close();
+        } catch (e) { /* ignore */ }
+      }
+      this.streamStatus = 'idle';
     },
     async fetchLiveQuote() {
       if (!this.hasFinnhubKey || !this.stockSymbol) return;
@@ -1310,7 +1393,7 @@ export default {
     this.loadFinnhubKey();
     this.validateApiConfig();
     this.fetchStockData();
-    this.startQuotePolling();
+    this.startQuoteStream();
     window.addEventListener('resize', this.handleResize);
   },
   mounted() {
@@ -1325,7 +1408,7 @@ export default {
     });
   },
   beforeDestroy() {
-    this.stopQuotePolling();
+    this.stopQuoteStream();
     if (this.chartResizeObserver) {
       this.chartResizeObserver.disconnect();
       this.chartResizeObserver = null;

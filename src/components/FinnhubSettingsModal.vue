@@ -26,7 +26,7 @@
 
         <div class="modal-body">
           <p class="modal-desc">
-            輸入您自己的免費 Finnhub API Key 以啟用即時報價（每 15 秒自動更新）。
+            輸入您自己的免費 Finnhub API Key 以啟用即時報價（WebSocket 即時串流）。
             尚未擁有金鑰？
             <a
               href="https://finnhub.io/register"
